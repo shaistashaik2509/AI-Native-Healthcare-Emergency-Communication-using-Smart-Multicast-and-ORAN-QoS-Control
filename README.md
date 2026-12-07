@@ -1,6 +1,5 @@
 # AI-Native Healthcare Emergency Communication using Smart Multicast and O-RAN QoS Control
-![System framework](poster.jpg)
-
+![Project poster](SHAISTA_CAPSTONE_POSTER.jpg)
 An intelligent emergency communication system that speeds up healthcare response by building AI decision-making directly into the communication workflow, following the principles of AI-native networking.
 
 > Major project (B.Tech 2022–2026), Department of ECE, SRM University AP, supervised by Dr. V. Udaya Sankar. Presented at the 2nd Edition of the ECE Open House.

@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Doctor Dashboard</title>
+
+    <style>
+        body { font-family: Arial; background:#f5f5f5; }
+        .dashboard { max-width:900px; margin:30px auto; background:white; padding:25px; border-radius:12px; }
+        .card { background:#f9f9f9; padding:20px; border-radius:10px; margin-bottom:20px; }
+        button { padding:8px 14px; margin-top:10px; }
+        button:disabled { background:#ccc; }
+
+        .qos {
+            padding:4px 10px;
+            border-radius:6px;
+            color:white;
+            font-weight:bold;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="dashboard">
+<h1>🏥 Doctor Dashboard – {{ hospital }}</h1>
+
+{% for emergency in emergencies %}
+<div class="card">
+
+    <h3>🚨 Emergency #{{ emergency.id }}</h3>
+
+    <!-- PATIENT -->
+    <p>
+        <b>Patient:</b> {{ emergency.patient.Name }} |
+        {{ emergency.patient.Age }} |
+        {{ emergency.patient.Gender }}
+    </p>
+
+    <!-- PREDICTIONS -->
+    {% set c,s = emergency.get_predictions() %}
+    <ul>
+        {% for d in c %}
+        <li>{{ d }} ({{ "%.0f"|format(s[loop.index0]*100) }}%)</li>
+        {% endfor %}
+    </ul>
+
+    <!-- DELIVERY MODE -->
+    {% if emergency.delivery_mode == "MULTICAST" %}
+        <div>📡 ATSC 3.0 Multicast</div>
+    {% else %}
+        <div>📶 5G Unicast</div>
+    {% endif %}
+
+    <p><b>Reason:</b> {{ emergency.delivery_reason }}</p>
+
+    <p>
+        <b>Delivery Mode:</b> {{ emergency.delivery_mode }} <br>
+        <b>Transport:</b> {{ emergency.transport }}
+    </p>
+
+    <!-- ASSIGNMENTS -->
+    <p><b>🚑 Ambulance:</b>
+        {{ emergency.assigned_ambulance_id or "Not assigned" }}
+    </p>
+
+    <p><b>🏥 Diagnosis:</b>
+        {{ emergency.assigned_hospital_id or "Not assigned" }}
+    </p>
+
+    <!-- QoS -->
+    <p>
+    <b>QoS Level:</b>
+    <span class="qos"
+        style="
+        background:
+        {% if emergency.qos_level == 1 %} red
+        {% elif emergency.qos_level == 2 %} orange
+        {% else %} green
+        {% endif %}
+        ">
+        {% if emergency.qos_level == 1 %} 🔴 Critical
+        {% elif emergency.qos_level == 2 %} 🟡 Medium
+        {% else %} 🟢 Low
+        {% endif %}
+    </span>
+    </p>
+
+    <!-- STATUS -->
+    <p><b>Status:</b> {{ emergency.status }}</p>
+
+    {% if emergency.resolved_at %}
+        <p><b>Resolved At:</b> {{ emergency.resolved_at }}</p>
+    {% endif %}
+
+    <!-- 🏥 ACCEPT -->
+    {% if not emergency.assigned_hospital_id %}
+        <button onclick="acceptDiag({{ emergency.id }})">
+            🏥 Accept Diagnosis
+        </button>
+    {% else %}
+        <button disabled>
+            🚫 Diagnosis Assigned
+        </button>
+    {% endif %}
+
+    <!-- ✅ RESOLVE -->
+    {% if emergency.status != 'RESOLVED' and emergency.assigned_ambulance_id %}
+        <button onclick="resolveEmergency({{ emergency.id }})">
+            ✅ Mark as Resolved
+        </button>
+    {% else %}
+        <button disabled>
+            ✔️ Completed
+        </button>
+    {% endif %}
+
+</div>
+{% else %}
+<p>No emergencies</p>
+{% endfor %}
+
+</div>
+
+
+<!-- JS -->
+<script>
+
+function acceptDiag(id){
+    fetch(`/doctor/accept/${id}?hospital={{ hospital }}`, {
+        method:'POST'
+    })
+    .then(() => location.reload());
+}
+
+
+function resolveEmergency(id){
+    fetch(`/doctor/emergency/${id}/resolve`, {
+        method:'POST'
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.status === 'success'){
+            location.reload();
+        }
+    });
+}
+
+</script>
+
+</body>
+</html>

@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Ambulance Dashboard</title>
+
+    <!-- Leaflet -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css"/>
+    <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+
+    <style>
+        body { font-family: Arial; background:#f8f9fa; }
+        .card { background:#fff; padding:20px; margin:20px; border-radius:10px; }
+        button { padding:8px 16px; }
+        button:disabled { background:#ccc; cursor:not-allowed; }
+        .map { height: 400px; margin-top: 15px; border-radius: 10px; }
+    </style>
+</head>
+
+<body>
+
+<h1>🚑 Ambulance Dashboard – {{ unit }}</h1>
+
+{% for e in emergencies %}
+<div class="card">
+
+    <h3>🚨 Emergency #{{ e.id }}</h3>
+
+    <p><b>Patient:</b> {{ e.patient.Name }} ({{ e.patient.Age }}, {{ e.patient.Gender }})</p>
+
+    <p>
+    <b>QoS:</b>
+    {% if e.qos_level == 1 %}
+        🔴 Critical
+    {% elif e.qos_level == 2 %}
+        🟡 Medium
+    {% else %}
+        🟢 Low
+    {% endif %}
+    </p>
+
+    {% if e.status == 'PENDING' %}
+        <button onclick="accept({{ e.id }})">✅ Accept Emergency</button>
+
+    {% elif e.assigned_ambulance_id == unit %}
+        <button disabled>🚑 Assigned to You</button>
+
+        <div id="map-{{ e.id }}" class="map"></div>
+
+    {% else %}
+        <button disabled>🚫 Assigned to Other Ambulance</button>
+    {% endif %}
+
+</div>
+{% endfor %}
+
+<!-- ACCEPT -->
+<script>
+function accept(id){
+    fetch(`/ambulance/accept/${id}?unit={{ unit }}`, {
+        method:'POST'
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.status === 'success') {
+            location.reload();
+        }
+    });
+}
+</script>
+
+<!-- MAP + LIVE UPDATE -->
+<script>
+
+{% for e in emergencies %}
+{% if e.route and e.assigned_ambulance_id == unit %}
+
+(function(){
+
+    try {
+
+        var data = JSON.parse('{{ e.route | safe }}');
+
+        var route1 = data.route1;
+        var route2 = data.route2;
+
+        // ✅ only route2 is mandatory
+        if (!route2) return;
+
+        var map = L.map('map-{{ e.id }}');
+
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap'
+        }).addTo(map);
+
+        var poly1 = null;
+        var poly2 = null;
+
+        // INITIAL DRAW
+        if (route1 && route1.length > 0){
+            poly1 = L.polyline(route1, { color: 'blue', weight: 5 }).addTo(map);
+        }
+
+        poly2 = L.polyline(route2, { color: 'green', weight: 5 }).addTo(map);
+
+        var ambMarker = L.marker(
+            route1 && route1.length > 0 ? route1[0] : route2[0]
+        ).addTo(map).bindPopup("🚑 Ambulance");
+
+        var patMarker = L.marker(
+            route1 && route1.length > 0 ? route1[route1.length - 1] : route2[0]
+        ).addTo(map).bindPopup("🧑 Patient");
+
+        var hosMarker = L.marker(
+            route2[route2.length - 1]
+        ).addTo(map).bindPopup("🏥 Hospital");
+
+        map.fitBounds(L.featureGroup(
+            [poly2].concat(poly1 ? [poly1] : [])
+        ).getBounds());
+
+        // ---------------- LIVE UPDATE ----------------
+        setInterval(() => {
+
+            fetch(`/ambulance/live_route/{{ e.id }}`)
+            .then(res => res.json())
+            .then(newData => {
+
+                if (!newData.route2) return;
+
+                // REMOVE OLD
+                if (poly1) map.removeLayer(poly1);
+                if (poly2) map.removeLayer(poly2);
+
+                // BLUE (ONLY IF EXISTS)
+                if (newData.route1 && newData.route1.length > 0){
+                    poly1 = L.polyline(newData.route1, {
+                        color: 'blue',
+                        weight: 5
+                    }).addTo(map);
+                } else {
+                    poly1 = null;
+                }
+
+                // GREEN
+                poly2 = L.polyline(newData.route2, {
+                    color: 'green',
+                    weight: 5
+                }).addTo(map);
+
+                // AMBULANCE
+                if (newData.ambulance_location){
+                    ambMarker.setLatLng(newData.ambulance_location);
+                }
+
+                // PATIENT (ONLY IF EXISTS)
+                if (newData.route1 && newData.route1.length > 0){
+                    patMarker.setLatLng(
+                        newData.route1[newData.route1.length - 1]
+                    );
+                }
+
+                // HOSPITAL
+                hosMarker.setLatLng(
+                    newData.route2[newData.route2.length - 1]
+                );
+
+                console.log("UPDATED:", newData);
+
+            })
+            .catch(err => console.error("Live update error:", err));
+
+        }, 5000);
+
+    } catch(err){
+        console.error("MAP ERROR:", err);
+    }
+
+})();
+
+{% endif %}
+{% endfor %}
+
+</script>
+
+</body>
+</html>

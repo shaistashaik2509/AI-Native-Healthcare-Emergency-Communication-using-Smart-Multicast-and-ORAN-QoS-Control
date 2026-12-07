@@ -1,0 +1,8 @@
+.env
+packages/
+cache/
+.idea/
+venv/
+.venv/
+__pycache__/
+*.pyc

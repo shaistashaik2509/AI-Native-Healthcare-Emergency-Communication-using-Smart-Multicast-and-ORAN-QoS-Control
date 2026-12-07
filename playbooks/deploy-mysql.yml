@@ -1,0 +1,26 @@
+---
+- hosts: localhost
+  tasks:
+    - name: Create MySQL volume
+      docker_volume:
+        name: mysql_data
+        state: present
+
+    - name: Run MySQL container
+      docker_container:
+        name: emergency_mysql
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: "{{ mysql_root_password }}"
+          MYSQL_DATABASE: "{{ mysql_database }}"
+        ports: "3306:3306"
+        volumes:
+          - mysql_data:/var/lib/mysql
+        networks:
+          - name: healthcare_network
+        healthcheck:
+          test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+          interval: 5s
+          timeout: 10s
+          retries: 5
+        state: started

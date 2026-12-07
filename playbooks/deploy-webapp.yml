@@ -1,0 +1,25 @@
+---
+- hosts: localhost
+  tasks:
+    - name: Build webapp Docker image
+      docker_image:
+        name: emergency_webapp
+        source: build
+        build:
+          path: ../../
+          dockerfile: Dockerfile
+        state: present
+
+    - name: Run webapp container
+      docker_container:
+        name: emergency_webapp
+        image: emergency_webapp
+        ports: "5000:5000"
+        environment:
+          DATABASE_URL: "mysql+pymysql://root:{{ mysql_root_password }}@mysql:3306/{{ mysql_database }}"
+          REDIS_URL: "redis://redis:6379/0"
+        volumes:
+          - ../../ml_models:/app/ml_models
+        networks:
+          - name: healthcare_network
+        state: started

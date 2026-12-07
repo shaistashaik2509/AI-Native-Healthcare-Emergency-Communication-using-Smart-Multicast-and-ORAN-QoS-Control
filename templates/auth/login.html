@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Patient Login</title>
+</head>
+<body>
+<h2>Patient Login</h2>
+
+<form method="POST">
+    <label>Username (Name)</label><br>
+    <input type="text" name="username" required><br><br>
+
+    <label>Password (Patient ID)</label><br>
+    <input type="password" name="password" required><br><br>
+
+    <button type="submit">Login</button>
+</form>
+
+<p style="color:red;">
+    {% with messages = get_flashed_messages() %}
+        {% for msg in messages %}
+            {{ msg }}
+        {% endfor %}
+    {% endwith %}
+</p>
+</body>
+</html>

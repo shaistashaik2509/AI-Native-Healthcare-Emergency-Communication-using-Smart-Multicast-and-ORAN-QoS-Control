@@ -1,0 +1,18 @@
+{
+  "emergency_id": 178,
+  "patient": {
+    "name": "JONathAn yaTeS",
+    "age": 57,
+    "gender": "Female"
+  },
+  "predictions": [
+    {
+      "condition": "Hypertension",
+      "confidence": 0.25661835074424744
+    }
+  ],
+  "network_slice": "emergency-5b3e48dd",
+  "delivery_mode": "MULTICAST",
+  "transport": "ATSC_3_ROUTE_DASH",
+  "timestamp": "2026-04-17T18:40:11.906486"
+}

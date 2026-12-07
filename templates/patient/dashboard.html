@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Patient Dashboard – Emergency Healthcare System</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f8f9fa;
+            margin: 0;
+            padding: 0;
+        }
+        .dashboard {
+            max-width: 650px;
+            margin: 30px auto;
+            background: #fff;
+            border-radius: 12px;
+            box-shadow: 0 4px 24px #0001;
+            padding: 32px;
+        }
+        h2 { color: #333; }
+
+        .patient-info {
+            background: #e7f3ff;
+            padding: 16px;
+            border-radius: 8px;
+            margin-bottom: 24px;
+        }
+
+        .emergency-section {
+            text-align: center;
+            margin: 30px 0;
+        }
+
+        .emergency-btn {
+            background: #dc3545;
+            color: white;
+            border: none;
+            padding: 16px 36px;
+            font-size: 20px;
+            border-radius: 10px;
+            cursor: pointer;
+        }
+
+        .status-message {
+            margin: 14px 0;
+            padding: 12px;
+            border-radius: 6px;
+            font-weight: bold;
+        }
+
+        .success { background: #d4edda; color: #155724; }
+
+        .atsc {
+            background: #e2d9f3;
+            color: #4b2c82;
+        }
+
+        .prediction-results {
+            background: #f9f9f9;
+            padding: 18px;
+            border-radius: 10px;
+            margin-top: 24px;
+            text-align: left;
+        }
+
+        a {
+            color: #007bff;
+            text-decoration: none;
+            font-weight: bold;
+        }
+    </style>
+</head>
+
+<body>
+<div class="dashboard">
+
+    <h2>Welcome, {{ patient.Name }}</h2>
+
+    <div class="patient-info">
+        <h3>Patient Information</h3>
+        <p><b>Age:</b> {{ patient.Age }}</p>
+        <p><b>Gender:</b> {{ patient.Gender }}</p>
+        <p><b>Blood Type:</b> {{ patient.Blood_Type }}</p>
+        <p><b>Medical Condition:</b> {{ patient.Medical_Condition }}</p>
+        <p><b>Medication:</b> {{ patient.medication }}</p>
+    </div>
+
+    <div class="emergency-section">
+        <button id="emergencyBtn" class="emergency-btn" onclick="triggerEmergency()">
+            🚨 TRIGGER EMERGENCY
+        </button>
+
+        <div id="emergencyStatus"></div>
+        <div id="networkStatus"></div>
+
+        <!-- ✅ NEW: RECEIVER SECTION -->
+        <div id="receiverBox"></div>
+
+        <div id="predictionBox"></div>
+    </div>
+
+</div>
+
+<script>
+
+let poller = null;
+let ambulanceShown = false;
+let hospitalShown = false;
+
+function triggerEmergency() {
+
+    const btn = document.getElementById("emergencyBtn");
+    btn.disabled = true;
+    btn.innerText = "Processing...";
+
+    fetch("/patient/trigger-emergency", { method: "POST" })
+        .then(res => res.json())
+        .then(data => {
+
+            if (data.status === "success") {
+
+                document.getElementById("emergencyStatus").innerHTML = `
+                    <div class="status-message success">
+                        🚨 Emergency triggered successfully
+                    </div>`;
+
+                document.getElementById("networkStatus").innerHTML = `
+                    <div class="status-message success atsc">
+                        📡 Delivery Mode: ${data.delivery_mode} <br>
+                        🧠 Reason: ${data.delivery_reason}
+                    </div>
+                    <div class="status-message success">
+                        Network Slice Allocated: ${data.slice_id}
+                    </div>`;
+
+                // ✅ NEW: SHOW RECEIVERS
+                renderReceivers(data.nearby_hospitals, data.nearby_ambulances);
+
+                renderPredictions(data.predictions);
+
+                pollEmergencyStatus(data.emergency_id);
+            }
+        })
+        .finally(() => {
+            btn.disabled = false;
+            btn.innerText = "🚨 TRIGGER EMERGENCY";
+        });
+}
+
+
+function renderReceivers(hospitals, ambulances) {
+
+    let html = `
+        <div class="prediction-results">
+        <h3>📡 Geo-fenced Receivers</h3>
+    `;
+
+    // 🚑 Ambulances
+    html += `<b>🚑 Ambulances:</b><ul>`;
+    if (ambulances && ambulances.length > 0) {
+        ambulances.forEach(a => {
+            html += `<li>
+                ${a} →
+                <a href="/ambulance/dashboard?unit=${a}" target="_blank">
+                    Open Dashboard
+                </a>
+            </li>`;
+        });
+    } else {
+        html += `<li>No ambulances nearby</li>`;
+    }
+    html += `</ul>`;
+
+    // 🏥 Hospitals
+    html += `<b>🏥 Hospitals:</b><ul>`;
+    if (hospitals && hospitals.length > 0) {
+        hospitals.forEach(h => {
+            html += `<li>
+                ${h} →
+                <a href="/doctor/dashboard?hospital=${h}" target="_blank">
+                    Open Dashboard
+                </a>
+            </li>`;
+        });
+    } else {
+        html += `<li>No hospitals nearby</li>`;
+    }
+    html += `</ul></div>`;
+
+    document.getElementById("receiverBox").innerHTML = html;
+}
+
+
+function pollEmergencyStatus(id) {
+
+    if (poller) return;
+
+    poller = setInterval(() => {
+
+        fetch(`/patient/emergency-status/${id}`)
+            .then(r => r.json())
+            .then(s => {
+
+                const network = document.getElementById("networkStatus");
+
+                if (s.assigned_ambulance && !ambulanceShown) {
+                    network.innerHTML += `
+                        <div class="status-message success">
+                            🚑 Ambulance Assigned: ${s.assigned_ambulance}
+                        </div>`;
+                    ambulanceShown = true;
+                }
+
+                if (s.assigned_hospital && !hospitalShown) {
+                    network.innerHTML += `
+                        <div class="status-message success">
+                            🏥 Hospital Assigned: ${s.assigned_hospital}
+                        </div>`;
+                    hospitalShown = true;
+                }
+
+                if (ambulanceShown && hospitalShown) {
+                    clearInterval(poller);
+                }
+            });
+
+    }, 5000);
+}
+
+
+function renderPredictions(pred) {
+
+    let html = `
+        <div class="prediction-results">
+        <h3>🧠 AI Health Analysis</h3>
+        <ul>`;
+
+    pred.conditions.forEach((c, i) => {
+        html += `<li>${c} (Confidence: ${Math.round(pred.confidences[i]*100)}%)</li>`;
+    });
+
+    html += `</ul><h4>Medical Recommendations:</h4><ul>`;
+
+    pred.recommendations.forEach(r => {
+        html += `<li>${r}</li>`;
+    });
+
+    html += `</ul></div>`;
+
+    document.getElementById("predictionBox").innerHTML = html;
+}
+
+</script>
+
+</body>
+</html>
